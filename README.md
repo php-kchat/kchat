@@ -43,6 +43,10 @@ git clone https://github.com/php-kchat/kchat.git
 composer install
 ```
 
+The Laravel 10 compatibility line has known security advisories. The committed
+lock file makes installs reproducible, but does not remediate those advisories;
+`composer audit` reports them.
+
 > OR
 
 [Download Zip](https://github.com/php-kchat/kchat/archive/refs/heads/master.zip)
@@ -122,3 +126,41 @@ Sign-in your first user and login
 
 - [Ganesh Kandu](https://github.com/GaneshKandu)
 	- [Linkedin](https://www.linkedin.com/in/ganeshkandu/)
+
+## Docker (single container)
+
+The Docker setup runs PHP 8.2, Nginx, and MySQL 8.4 in one container. MySQL is
+available to the Laravel app on the container's loopback interface and is not
+published to the host. The MySQL data and installed Composer dependencies use
+named volumes; application files are mounted from the current directory.
+
+Start the app:
+
+```sh
+docker compose up --build
+```
+
+Wait for `docker compose ps` to show the service as healthy, then open
+[http://localhost:8080](http://localhost:8080). On first start, Docker creates
+`.env`, generates the Laravel app key, and initializes the database.
+Run the app migrations in a second terminal:
+
+```sh
+docker compose exec kchat php artisan migrate --force
+```
+
+To run Composer commands inside the container:
+
+```sh
+docker compose exec kchat composer install
+```
+
+For local use, the compose file has development-only database password
+defaults. Set `DB_PASSWORD` and `MYSQL_ROOT_PASSWORD` in the environment (or
+in a local `.env` file) before exposing the app beyond your development
+machine. MySQL data remains in the `mysql-data` volume after the container
+stops. Remove it only when you intend to delete the database:
+
+```sh
+docker compose down -v
+```

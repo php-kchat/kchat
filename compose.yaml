@@ -1,0 +1,34 @@
+services:
+  kchat:
+    build:
+      context: .
+    ports:
+      - "${KCHAT_PORT:-8080}:80"
+    environment:
+      APP_ENV: local
+      APP_DEBUG: "true"
+      APP_URL: http://localhost:${KCHAT_PORT:-8080}
+      DB_CONNECTION: mysql
+      DB_HOST: 127.0.0.1
+      DB_PORT: 3306
+      DB_DATABASE: ${DB_DATABASE:-kchat}
+      DB_USERNAME: ${DB_USERNAME:-kchat}
+      DB_PASSWORD: ${DB_PASSWORD:-kchat-local-password}
+      MYSQL_DATABASE: ${DB_DATABASE:-kchat}
+      MYSQL_USER: ${DB_USERNAME:-kchat}
+      MYSQL_PASSWORD: ${DB_PASSWORD:-kchat-local-password}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-kchat-local-root-password}
+    volumes:
+      - .:/var/www/html
+      - vendor:/var/www/html/vendor
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "--output", "/dev/null", "http://127.0.0.1/login"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
+volumes:
+  vendor:
+  mysql-data:
