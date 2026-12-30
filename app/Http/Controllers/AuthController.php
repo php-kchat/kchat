@@ -28,6 +28,7 @@ class AuthController extends Controller
             'email' =>  $data['email'],
             'phone' =>  $data['phone'] ?? null,
             'password' => Hash::make($data['password']),
+            'role' => 1,
             'created_at' => now(),
             'updated_at' => now(),
         ]);
