@@ -329,8 +329,6 @@ class WidgetApiController extends Controller
                 $q->where('department', 'like', '%"'.$department.'"%')
                   ->orWhere('department', 'like', '%'.$department.'%');
             })
-            ->select('users.id')
-            ->get()
             ->pluck('id')
             ->toArray();
         
@@ -342,8 +340,6 @@ class WidgetApiController extends Controller
                     $q->where('department', 'like', '%"'.$department.'"%')
                       ->orWhere('department', 'like', '%'.$department.'%');
                 })
-                ->select('users.id')
-                ->get()
                 ->pluck('id')
                 ->toArray();
         }

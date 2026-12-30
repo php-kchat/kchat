@@ -13,6 +13,7 @@
         "laravel/tinker": "^3.0"
     },
     "require-dev": {
+        "baer-software/larabeacon": "^3.6",
         "fakerphp/faker": "^1.9.1",
         "laravel/pint": "^1.0",
         "laravel/sail": "^1.0.1",
@@ -27,7 +28,13 @@
             "App\\": "app/",
             "Database\\Factories\\": "database/factories/",
             "Database\\Seeders\\": "database/seeders/"
-        }
+        },
+        "classmap": [
+            "bootstrap/Activity.php",
+            "bootstrap/Notification.php",
+            "bootstrap/SetStatus.php",
+            "bootstrap/Settings.php"
+        ]
     },
     "autoload-dev": {
         "psr-4": {
