@@ -13,12 +13,15 @@ class UserController extends Controller
 {
 	
     function members_ajax(Request $request){
-		
+        $data = $request->validate([
+            'ms' => 'sometimes|nullable|string|max:255',
+        ]);
+
 		$users = DB::table('users');
 		
-        if(!empty($request->ms)){
-            $ms = $request->ms;
-            $users->where('email', 'like', '%'.$request->ms.'%');
+        if(!empty($data['ms'])){
+            $ms = $data['ms'];
+            $users->where('email', 'like', '%'.$data['ms'].'%');
         }
         
         $users = $users->paginate(10);
@@ -33,8 +36,8 @@ class UserController extends Controller
 		
         $ms = '';
         
-        if(!empty($request->ms)){
-            $ms = $request->ms;
+        if(!empty($data['ms'])){
+            $ms = $data['ms'];
         }
         
         if($request->role == 'admin'){
@@ -77,20 +80,24 @@ class UserController extends Controller
 	}
 	
     function delete_users(Request $request){
-        
-		$request->ids = array_filter($request->ids);
-        
+
         if($request->role != 'admin'){
 			return false;
         }
+
+        $data = $request->validate([
+            'ids' => 'sometimes|array',
+            'ids.*' => 'integer|min:1',
+        ]);
+        $ids = array_filter($data['ids'] ?? []);
         
-		if(count($request->ids) == 0){
+		if(count($ids) == 0){
 			return json_encode(['error' => 'Please select user first']);
 		}
 		
-		$emails = User::whereIn('id', $request->ids)->whereIn('role', [1,2])->pluck('email');
+		$emails = User::whereIn('id', $ids)->whereIn('role', [1,2])->pluck('email');
 		
-		if(DB::table('users')->whereIn('id', $request->ids)->whereIn('role', [1,2])->delete()){
+		if(DB::table('users')->whereIn('id', $ids)->whereIn('role', [1,2])->delete()){
 			ActivityLog::log()->save('Deleted','You have Deleted '.$emails->implode(', ').'.');
 		}
         
@@ -98,48 +105,56 @@ class UserController extends Controller
 	}
 	
     function set_inactive_users(Request $request){
-		
-        $request->ids = array_filter($request->ids);
-        
+
         if($request->role != 'admin'){
 			return false;
         }
+
+        $data = $request->validate([
+            'ids' => 'sometimes|array',
+            'ids.*' => 'integer|min:1',
+        ]);
+        $ids = array_filter($data['ids'] ?? []);
         
-		if(count($request->ids) == 0){
+		if(count($ids) == 0){
 			return json_encode(['error' => 'Please select user first']);
 		}
 		
-		if(DB::table('users')->whereIn('id', $request->ids)->update(['status' => 'Inactive'])){
+		if(DB::table('users')->whereIn('id', $ids)->update(['status' => 'Inactive'])){
 			
-			$emails = User::whereIn('id', $request->ids)->pluck('email')->implode(', ');
+			$emails = User::whereIn('id', $ids)->pluck('email')->implode(', ');
 			
 			ActivityLog::log()->save('Set InActive','You have Set InActive '.$emails.'.');
 			
-			NotificationsLog::log()->save($request->ids, 'Set InActive',Auth()->user()->email.' Changed your status to InActive');
+			NotificationsLog::log()->save($ids, 'Set InActive',Auth()->user()->email.' Changed your status to InActive');
 		}
         
         return json_encode([]);
 	}
 	
     function set_active_users(Request $request){
-        
-		$request->ids = array_filter($request->ids);
-		
+
         if($request->role != 'admin'){
 			return false;
         }
+
+        $data = $request->validate([
+            'ids' => 'sometimes|array',
+            'ids.*' => 'integer|min:1',
+        ]);
+        $ids = array_filter($data['ids'] ?? []);
         
-		if(count($request->ids) == 0){
+		if(count($ids) == 0){
 			return json_encode(['error' => 'Please select user first']);
 		}
 		
-		if(DB::table('users')->whereIn('id', $request->ids)->update(['status' => 'Active'])){
+		if(DB::table('users')->whereIn('id', $ids)->update(['status' => 'Active'])){
 			
-			$emails = User::whereIn('id', $request->ids)->pluck('email')->implode(', ');
+			$emails = User::whereIn('id', $ids)->pluck('email')->implode(', ');
 			
 			ActivityLog::log()->save('Set Active','You have Set Active '.$emails.'.');
 			
-			NotificationsLog::log()->save($request->ids, 'Set Active',Auth()->user()->email.' Changed your status to Active');
+			NotificationsLog::log()->save($ids, 'Set Active',Auth()->user()->email.' Changed your status to Active');
 		}
         
         return json_encode([]);
@@ -150,20 +165,24 @@ class UserController extends Controller
 		if($request->role != 'admin'){
 			return false;
 		}
+
+        $data = $request->validate([
+            'ids' => 'sometimes|array',
+            'ids.*' => 'integer|min:1',
+        ]);
+        $ids = array_filter($data['ids'] ?? []);
         
-		$request->ids = array_filter($request->ids);
-        
-		if(count($request->ids) == 0){
+		if(count($ids) == 0){
 			return json_encode(['error' => 'Please select user first']);
 		}
         
-		if(DB::table('users')->whereIn('id', $request->ids)->update(['status' => 'Blocked'])){
+		if(DB::table('users')->whereIn('id', $ids)->update(['status' => 'Blocked'])){
 			
-			$emails = User::whereIn('id', $request->ids)->pluck('email')->implode(', ');
+			$emails = User::whereIn('id', $ids)->pluck('email')->implode(', ');
 			
 			ActivityLog::log()->save('Blocked','You have Blocked '.$emails.'.');
 			
-			NotificationsLog::log()->save($request->ids, 'Blocked',Auth()->user()->email.' Blocked you');
+			NotificationsLog::log()->save($ids, 'Blocked',Auth()->user()->email.' Blocked you');
 		}
         
         return json_encode([]);
@@ -174,66 +193,80 @@ class UserController extends Controller
 		if($request->role != 'admin'){
 			return false;
 		}
+
+        $data = $request->validate([
+            'ids' => 'sometimes|array',
+            'ids.*' => 'integer|min:1',
+        ]);
+        $ids = array_filter($data['ids'] ?? []);
 		
-		if(count($request->ids) == 0){
+		if(count($ids) == 0){
 			return json_encode(['error' => 'Please select user first']);
 		}
 		
-		if(DB::table('users')->whereIn('id', $request->ids)->update(['status' => 'Active'])){
+		if(DB::table('users')->whereIn('id', $ids)->update(['status' => 'Active'])){
 			
-			$emails = User::whereIn('id', $request->ids)->pluck('email')->implode(', ');
+			$emails = User::whereIn('id', $ids)->pluck('email')->implode(', ');
 			
 			ActivityLog::log()->save('UnBlocked','You have unblocked '.$emails.'.');
 			
-			NotificationsLog::log()->save($request->ids, 'UnBlocked',Auth()->user()->email.' UnBlocked you');
+			NotificationsLog::log()->save($ids, 'UnBlocked',Auth()->user()->email.' UnBlocked you');
 		}
         
         return json_encode([]);
 	}
 	
     function MakeAdmin(Request $request){
-        
-		$request->ids = array_filter($request->ids);
-        
+
 		if($request->role != 'admin'){
 			return false;
         }
+
+        $data = $request->validate([
+            'ids' => 'sometimes|array',
+            'ids.*' => 'integer|min:1',
+        ]);
+        $ids = array_filter($data['ids'] ?? []);
         
-		if(count($request->ids) == 0){
+		if(count($ids) == 0){
 			return json_encode(['error' => 'Please select user first']);
 		}
 		
-		if(DB::table('users')->whereIn('id', $request->ids)->where('role', 1)->update(['role' => 2])){
+		if(DB::table('users')->whereIn('id', $ids)->where('role', 1)->update(['role' => 2])){
 			
-            $emails = User::whereIn('id', $request->ids)->pluck('email')->implode(', ');
+            $emails = User::whereIn('id', $ids)->pluck('email')->implode(', ');
             
 			ActivityLog::log()->save('Admin access granted','you have granted admin access to '.$emails.'.');
 			
-			NotificationsLog::log()->save($request->ids, 'Admin access granted',Auth()->user()->email.' granted admin access to you');
+			NotificationsLog::log()->save($ids, 'Admin access granted',Auth()->user()->email.' granted admin access to you');
 		}
         
         return json_encode([]);
 	}
 	
     function RevokeAdmin(Request $request){
-        
-		$request->ids = array_filter($request->ids);
-        
+
 		if($request->role != 'admin'){
 			return false;
         }
+
+        $data = $request->validate([
+            'ids' => 'sometimes|array',
+            'ids.*' => 'integer|min:1',
+        ]);
+        $ids = array_filter($data['ids'] ?? []);
         
-		if(count($request->ids) == 0){
+		if(count($ids) == 0){
 			return json_encode(['error' => 'Please select user first']);
 		}
 		
-		if(DB::table('users')->whereIn('id', $request->ids)->where('role', 2)->update(['role' => 1])){
+		if(DB::table('users')->whereIn('id', $ids)->where('role', 2)->update(['role' => 1])){
 			
-            $emails = User::whereIn('id', $request->ids)->pluck('email')->implode(', ');
+            $emails = User::whereIn('id', $ids)->pluck('email')->implode(', ');
             
 			ActivityLog::log()->save('Admin access revoked','you revoked admin access '.$emails.'.');
 			
-			NotificationsLog::log()->save($request->ids, 'Admin access revoked',Auth()->user()->email.' revoked admin access to you');
+			NotificationsLog::log()->save($ids, 'Admin access revoked',Auth()->user()->email.' revoked admin access to you');
 		}
         
         return json_encode([]);
@@ -260,10 +293,15 @@ class UserController extends Controller
 	}
 	
     function NewConversation(Request $request){
-        
-		$request->ids = array_filter($request->ids);
 
-		if(count($request->ids) == 0){
+        $input = $request->validate([
+            'ids' => 'sometimes|array',
+            'ids.*' => 'integer|min:1|exists:users,id',
+            'grpname' => 'sometimes|nullable|string|max:255',
+        ]);
+        $ids = array_filter($input['ids'] ?? []);
+
+		if(count($ids) == 0){
 			return json_encode(['error' => 'Please select user first']);
 		}
 
@@ -273,13 +311,11 @@ class UserController extends Controller
 			'updated_at' => now(),
 		];
         
-        if(!empty($request->grpname)){
-            $data['conversation_name'] = $request->grpname;
+        if(!empty($input['grpname'])){
+            $data['conversation_name'] = $input['grpname'];
         }
         
 		$conversation_id  = DB::table('conversations')->insertGetId($data);
-		
-		$ids = $request->ids;
 		
 		$ids[] = Auth()->user()->id;
 		
@@ -307,18 +343,21 @@ class UserController extends Controller
 	}
 	
     function SaveProfile(Request $request){
-		
-		$data = $request->all();
-		
-        if(isset($request->department)){
+
+        $data = $request->validate([
+            'first_name' => 'required|string|max:255',
+            'last_name' => 'required|string|max:255',
+            'email' => 'required|email|max:255',
+            'phone' => 'sometimes|nullable|string|max:255',
+            'department' => 'sometimes|nullable|string|max:2000',
+            'about' => 'sometimes|nullable|string|max:255',
+            'password' => 'sometimes|nullable|string|min:6',
+            'photo' => $request->hasFile('photo') ? 'file' : 'nullable|string',
+        ]);
+
+        if(isset($data['department'])){
             $data['department'] = json_encode(explode(',',$data['department']));
         }
-        
-        $request->validate([
-            'first_name'         =>   'required',
-            'last_name'         =>   'required',
-            'email'        =>   'required|email',
-        ]);
 		
 		$file = $request->file('photo');
 		
@@ -340,20 +379,14 @@ class UserController extends Controller
 		}
 		
 		if(!empty($data['password'])){
-			$request->validate([
-				'password'     =>   'required|min:6',
-			]);
 			$data['password'] = Hash::make($data['password']);
-			unset($data['repassword'],$data['_token'],$data['email']);
 		}else{
-			unset($data['password'],$data['repassword'],$data['_token'],$data['email']);
+			unset($data['password']);
 		}
+
+        unset($data['email']);
 		
 		$data['updated_at'] = now();
-		
-        if(isset($data['role'])){
-            unset($data['role']);
-        }
 
         $userdata = DB::table('users')
         ->where('id',Auth()->user()->id)->first();

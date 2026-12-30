@@ -30,38 +30,48 @@ class ChatWidgetController extends Controller
         if($request->role != 'admin'){
             return false;
         }
-        
-        if(empty($request->widget_title)){
+
+        $input = $request->validate([
+            'widget_id' => 'sometimes|nullable|integer|min:1',
+            'widget_title' => 'required|string|max:255',
+            'widget_department' => 'required|string|max:255',
+            'widget_icon' => 'sometimes|nullable|string|max:100',
+            'widget_color' => ['sometimes', 'nullable', 'regex:/^#[0-9a-fA-F]{6}$/'],
+            'widget_position' => 'sometimes|nullable|in:left,right',
+            'widget_language' => 'sometimes|nullable|string|max:10',
+        ]);
+
+        if(empty($input['widget_title'])){
             return json_encode(array('error' => 'Widget title is required'));
         }
         
-        if(empty($request->widget_department)){
+        if(empty($input['widget_department'])){
             return json_encode(array('error' => 'Please select a department'));
         }
         
         $data = [
-            'title' => $request->widget_title,
-            'icon' => $request->widget_icon ?? 'fa-comments',
-            'department' => $request->widget_department,
-            'color' => $request->widget_color ?? '#007bff',
-            'position' => $request->widget_position ?? 'right',
-            'language' => in_array($request->widget_language, ['en', 'hi', 'te', 'ta', 'mr', 'ar', 'es', 'fr', 'pt', 'ru', 'zh', 'ja', 'ko', 'de', 'it', 'tr', 'fa', 'id', 'ms', 'sw', 'nl', 'vi', 'th', 'el', 'he', 'pl', 'uk', 'ro', 'cs', 'hu', 'sv', 'no', 'da', 'fi', 'tl', 'ne', 'si', 'my', 'km', 'lo', 'ps', 'so', 'am'], true)
-                ? $request->widget_language
+            'title' => $input['widget_title'],
+            'icon' => $input['widget_icon'] ?? 'fa-comments',
+            'department' => $input['widget_department'],
+            'color' => $input['widget_color'] ?? '#007bff',
+            'position' => $input['widget_position'] ?? 'right',
+            'language' => in_array($input['widget_language'] ?? null, ['en', 'hi', 'te', 'ta', 'mr', 'ar', 'es', 'fr', 'pt', 'ru', 'zh', 'ja', 'ko', 'de', 'it', 'tr', 'fa', 'id', 'ms', 'sw', 'nl', 'vi', 'th', 'el', 'he', 'pl', 'uk', 'ro', 'cs', 'hu', 'sv', 'no', 'da', 'fi', 'tl', 'ne', 'si', 'my', 'km', 'lo', 'ps', 'so', 'am'], true)
+                ? $input['widget_language']
                 : 'en',
             'is_active' => 1,
             'updated_at' => now(),
         ];
         
-        if(!empty($request->widget_id)){
+        if(!empty($input['widget_id'])){
             // Update existing widget
-            DB::table('chat_widgets')->where('id', $request->widget_id)->update($data);
-            ActivityLog::log()->save('Chat Widget', 'You have updated chat widget "'.$request->widget_title.'".');
+            DB::table('chat_widgets')->where('id', $input['widget_id'])->update($data);
+            ActivityLog::log()->save('Chat Widget', 'You have updated chat widget "'.$input['widget_title'].'".');
         } else {
             // Create new widget
             $data['token'] = Str::random(48);
             $data['created_at'] = now();
             DB::table('chat_widgets')->insert($data);
-            ActivityLog::log()->save('Chat Widget', 'You have created chat widget "'.$request->widget_title.'".');
+            ActivityLog::log()->save('Chat Widget', 'You have created chat widget "'.$input['widget_title'].'".');
         }
         
         return json_encode([]);
@@ -72,15 +82,19 @@ class ChatWidgetController extends Controller
         if($request->role != 'admin'){
             return false;
         }
+
+        $input = $request->validate([
+            'widget_id' => 'required|integer|min:1',
+        ]);
         
-        if(empty($request->widget_id)){
+        if(empty($input['widget_id'])){
             return json_encode(array('error' => 'Widget ID is required'));
         }
         
-        $widget = DB::table('chat_widgets')->where('id', $request->widget_id)->first();
+        $widget = DB::table('chat_widgets')->where('id', $input['widget_id'])->first();
         
         if($widget){
-            DB::table('chat_widgets')->where('id', $request->widget_id)->delete();
+            DB::table('chat_widgets')->where('id', $input['widget_id'])->delete();
             ActivityLog::log()->save('Chat Widget', 'You have deleted chat widget "'.$widget->title.'".');
         }
         
@@ -152,15 +166,22 @@ class ChatWidgetController extends Controller
     function widgetChatMessages(Request $request){
         
         $userId = Auth()->user()->id;
-        
-        if(empty($request->session_id)){
+
+        $input = $request->validate([
+            'session_id' => 'required|integer|min:1',
+            'message' => 'sometimes|nullable|string',
+            'whiteboard' => 'sometimes|boolean',
+            'after_id' => 'sometimes|integer|min:0',
+        ]);
+
+        if(empty($input['session_id'])){
             return json_encode(['error' => 'Session ID is required']);
         }
         
         // Verify agent owns this session via the shared conversation schema.
         $session = DB::table('participants as p')
             ->where('p.user_id', $userId)
-            ->where('p.conversation_id', $request->session_id)
+            ->where('p.conversation_id', $input['session_id'])
             ->first();
         
         if(!$session){
@@ -168,28 +189,28 @@ class ChatWidgetController extends Controller
         }
         
         // If agent is sending a message
-        if(!empty($request->message)){
-            $type = !empty($request->whiteboard) ? 1 : 0;
+        if(!empty($input['message'])){
+            $type = !empty($input['whiteboard']) ? 1 : 0;
             $msgId = DB::table('messages')->insertGetId([
                 'user_id' => $userId,
-                'conversation_id' => $request->session_id,
-                'message' => $request->message,
+                'conversation_id' => $input['session_id'],
+                'message' => $input['message'],
                 'type' => $type,
                 'created_at' => now(),
                 'updated_at' => now(),
             ]);
-            DB::table('conversations')->where('id', $request->session_id)->update(['message_id' => $msgId]);
+            DB::table('conversations')->where('id', $input['session_id'])->update(['message_id' => $msgId]);
         }
         
         // Fetch messages (optionally after a given ID for polling)
         $query = DB::table('messages as m')
             ->leftJoin('users as u', 'u.id', '=', 'm.user_id')
-            ->where('m.conversation_id', $request->session_id)
+            ->where('m.conversation_id', $input['session_id'])
             ->select('m.*', DB::raw("CASE WHEN m.user_id = " . (int) $userId . " THEN 'agent' ELSE 'visitor' END as sender"))
             ->orderBy('m.id', 'ASC');
         
-        if(!empty($request->after_id)){
-            $query->where('m.id', '>', $request->after_id);
+        if(!empty($input['after_id'])){
+            $query->where('m.id', '>', $input['after_id']);
         }
         
         $messages = $query->get()->toArray();
@@ -208,8 +229,14 @@ class ChatWidgetController extends Controller
     function uploadFile(Request $request){
         
         $userId = Auth()->user()->id;
-        
-        if(empty($request->session_id)){
+
+        $input = $request->validate([
+            'session_id' => 'required|integer|min:1',
+            'files' => 'required|array|min:1',
+            'files.*' => 'required|file',
+        ]);
+
+        if(empty($input['session_id'])){
             return json_encode(['error' => 'Session ID is required']);
         }
         
@@ -220,7 +247,7 @@ class ChatWidgetController extends Controller
         // Verify agent owns this session
         $session = DB::table('participants as p')
             ->where('p.user_id', $userId)
-            ->where('p.conversation_id', $request->session_id)
+            ->where('p.conversation_id', $input['session_id'])
             ->first();
         
         if(!$session){
@@ -237,8 +264,8 @@ class ChatWidgetController extends Controller
         
         $json = [];
         
-        DB::transaction(function() use ($request, &$json, $userId, $uploadpath) {
-            foreach($request->file('files') as $file){
+        DB::transaction(function() use ($input, &$json, $userId, $uploadpath) {
+            foreach($input['files'] as $file){
                 $item = [];
                 $item['Name'] = $file->getClientOriginalName();
                 $item['uuid'] = \Illuminate\Support\Str::uuid()->toString();
@@ -247,7 +274,7 @@ class ChatWidgetController extends Controller
                 $json[] = $item;
                 
                 $item['MimeType'] = $file->getClientMimeType();
-                $item['conversation_id'] = $request->session_id;
+                $item['conversation_id'] = $input['session_id'];
                 
                 DB::table('files')->insert($item);
             }
@@ -255,12 +282,12 @@ class ChatWidgetController extends Controller
             $id = DB::table('messages')->insertGetId([
                 'user_id' => $userId,
                 'message' => json_encode($json),
-                'conversation_id' => $request->session_id,
+                'conversation_id' => $input['session_id'],
                 'created_at' => now(),
                 'type' => 2,
             ]);
             
-            DB::table('conversations')->where('id', $request->session_id)->update(['message_id' => $id]);
+            DB::table('conversations')->where('id', $input['session_id'])->update(['message_id' => $id]);
         });
         
         return json_encode([]);
@@ -269,13 +296,17 @@ class ChatWidgetController extends Controller
     function closeSession(Request $request){
         
         $userId = Auth()->user()->id;
-        
-        if(empty($request->session_id)){
+
+        $input = $request->validate([
+            'session_id' => 'required|integer|min:1',
+        ]);
+
+        if(empty($input['session_id'])){
             return json_encode(['error' => 'Session ID is required']);
         }
         
         DB::table('conversations')
-            ->where('id', $request->session_id)
+            ->where('id', $input['session_id'])
             ->whereExists(function($query) use ($userId) {
                 $query->select(DB::raw(1))
                     ->from('participants')

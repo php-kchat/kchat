@@ -11,51 +11,57 @@ use Carbon\Carbon;
 class KchatController extends Controller
 {
     function kchat(Request $request){
-		
+        $input = $request->validate([
+            'chat' => 'sometimes|nullable|integer|min:1',
+            'message' => 'sometimes|nullable|string',
+            'whiteboard' => 'sometimes|boolean',
+            'previous' => 'sometimes|boolean',
+        ]);
+
 		$data = [];
 		
 		// If user has opened chat
-		if(!empty($request->chat)){
+		if(!empty($input['chat'])){
 			
 			// Insert Message and Update id in conversations
-			if(!empty($request->message)){
+			if(!empty($input['message'])){
 				
                 $type = 0;
                 
-                if(!empty($request->whiteboard)){
+                if(!empty($input['whiteboard'])){
                     $type = 1;
                 }
                 
-				DB::transaction(function() use ($request, $type) {
+				DB::transaction(function() use ($input, $type) {
 					$id = DB::table('messages')->insertGetId([
 						'user_id' => Auth()->user()->id,
-						'message' => $request->message,
-						'conversation_id' => $request->chat,
+						'message' => $input['message'],
+						'conversation_id' => $input['chat'],
 						'created_at' => now(),
 						'type' => $type,
 					]);
-					DB::table('conversations')->where('id', $request->chat)->update(['message_id' => $id]);
+					DB::table('conversations')->where('id', $input['chat'])->update(['message_id' => $id]);
 				});
 				
 			}
 			
 			// checking if user is participant of conversation
 			$isParticipant = DB::table('participants')
-				->where(['conversation_id' => $request->chat, 'user_id' => Auth()->user()->id])
+				->where(['conversation_id' => $input['chat'], 'user_id' => Auth()->user()->id])
 				->exists();
 			
 			if($isParticipant){
 							
                 $_tmp = DB::table('messages')
                     ->join('users', 'messages.user_id', '=', 'users.id')
-                    ->where('messages.conversation_id', $request->chat)
+                    ->where('messages.conversation_id', $input['chat'])
                     ->select('messages.message', 'messages.type', 'messages.created_at', 'users.first_name', 'users.last_name', 'users.photo', 'messages.id', 'users.id as user_id')
                     ->orderBy('messages.id', 'DESC');
 				
 				if (session()->has('message_id')){
                     
                     // This is to load Old Messages
-                    if($request->has('previous')){
+                    if(array_key_exists('previous', $input)){
 
                         $data['previous'] = true;
                         
@@ -82,7 +88,7 @@ class KchatController extends Controller
 				$data['messages'] = $_tmp->get()->toArray();
 				
                 // Reverse when its new message only
-                if(!$request->has('previous')){
+                if(!array_key_exists('previous', $input)){
                     $data['messages'] = array_reverse($data['messages']);
                 }
 			
@@ -99,7 +105,7 @@ class KchatController extends Controller
                         session()->put('message_id', end($data['messages'])->id);
                         
                         DB::table('participants')
-							->where(['conversation_id' => $request->chat, 'user_id' => Auth()->user()->id])
+							->where(['conversation_id' => $input['chat'], 'user_id' => Auth()->user()->id])
 							->update(['seen' => end($data['messages'])->id]);
                         
                     }
@@ -166,12 +172,15 @@ class KchatController extends Controller
 	}
     
     function getConvo(Request $request){
-        
+        $input = $request->validate([
+            'convo_like' => 'sometimes|nullable|string|max:255',
+        ]);
+
         $tmp = DB::table('participants')
 			->select('conversations.id', 'conversations.conversation_name', 'conversations.photo', 'conversations.created_at')
 			->join('conversations', 'participants.conversation_id', '=', 'conversations.id')
 			->where('participants.user_id', Auth()->user()->id)
-			->where('conversations.conversation_name', 'like', '%'.$request->convo_like.'%')
+			->where('conversations.conversation_name', 'like', '%'.($input['convo_like'] ?? '').'%')
 			->limit(25)
 			->get()
 			->toArray();
@@ -185,10 +194,15 @@ class KchatController extends Controller
     }
     
     function attachments(Request $request){
-        
+        $input = $request->validate([
+            'chat' => 'required|integer|min:1',
+            'files' => 'required|array|min:1',
+            'files.*' => 'required|file',
+        ]);
+
         // Checking if user is part of conversation
         $isParticipant = DB::table('participants')
-			->where(['conversation_id' => $request->chat, 'user_id' => Auth()->user()->id])
+			->where(['conversation_id' => $input['chat'], 'user_id' => Auth()->user()->id])
 			->exists();
 
         if(!$isParticipant){
@@ -206,12 +220,12 @@ class KchatController extends Controller
             return json_encode(['error' => 'File upload Failed']);
         }
         
-        $tmp = $request->all();
+        $files = $input['files'];
         
         $json = [];
         
-        DB::transaction(function() use ($tmp, &$json, $request, $uploadpath) {
-            foreach($tmp['files'] as $file){
+        DB::transaction(function() use ($files, &$json, $input, $uploadpath) {
+            foreach($files as $file){
                 $item = [];
                 
                 $item['Name'] = $file->getClientOriginalName();
@@ -221,7 +235,7 @@ class KchatController extends Controller
                 $json[] = $item;
                 
                 $item['MimeType'] = $file->getClientMimeType();
-                $item['conversation_id'] = $request->chat;
+                $item['conversation_id'] = $input['chat'];
                 
                 DB::table('files')->insert($item);
             }
@@ -229,12 +243,12 @@ class KchatController extends Controller
             $id = DB::table('messages')->insertGetId([
                 'user_id' => Auth()->user()->id,
                 'message' => json_encode($json),
-                'conversation_id' => $request->chat,
+                'conversation_id' => $input['chat'],
                 'created_at' => now(),
                 'type' => 2,
             ]);
             
-            DB::table('conversations')->where('id', $request->chat)->update(['message_id' => $id]);
+            DB::table('conversations')->where('id', $input['chat'])->update(['message_id' => $id]);
         });
         
         return json_encode([]);

@@ -40,9 +40,13 @@ class SettingController extends Controller
 		if($request->role != 'admin'){
 			return false;
         }
+
+        $data = $request->validate([
+            'timezone' => 'required|timezone',
+        ]);
         
-		\Settings::set('Timezone',$request->timezone);
-		ActivityLog::log()->save('Timezone','You have successfully updated Timezone to  '.$request->timezone);
+		\Settings::set('Timezone',$data['timezone']);
+		ActivityLog::log()->save('Timezone','You have successfully updated Timezone to  '.$data['timezone']);
 	}
 	
     function AddDepartment(Request $request){
@@ -50,16 +54,20 @@ class SettingController extends Controller
 		if($request->role != 'admin'){
 			return false;
         }
-		
-        if($request->adddepartment == null){
+
+        $data = $request->validate([
+            'adddepartment' => 'required|string|max:255',
+        ]);
+
+        if($data['adddepartment'] == null){
             return json_encode(array('error' => 'Department field is empty'));
         }
         
 		DB::table('departments')->insert(
-			['department' => $request->adddepartment]
+			['department' => $data['adddepartment']]
 		);
 		
-		ActivityLog::log()->save('Setting','You have successfully Added '.$request->adddepartment.' Department.');
+		ActivityLog::log()->save('Setting','You have successfully Added '.$data['adddepartment'].' Department.');
 		
         return json_encode([]);
 	}
@@ -69,10 +77,14 @@ class SettingController extends Controller
 		if($request->role != 'admin'){
 			return false;
         }
+
+        $data = $request->validate([
+            'deletedepartment' => 'required|string|max:255',
+        ]);
+
+		DB::table('departments')->where('department', $data['deletedepartment'])->delete();
 		
-		DB::table('departments')->where('department', $request->deletedepartment)->delete();
-		
-		ActivityLog::log()->save('Setting','You have successfully Deleted '.$request->deletedepartment.' Department.');
+		ActivityLog::log()->save('Setting','You have successfully Deleted '.$data['deletedepartment'].' Department.');
 	}
 	
     function uploadpath(Request $request){
@@ -80,14 +92,18 @@ class SettingController extends Controller
 		if($request->role != 'admin'){
 			return false;
         }
-		
-        if($request->uploadpath == null){
+
+        $data = $request->validate([
+            'uploadpath' => 'required|string|max:2048',
+        ]);
+
+        if($data['uploadpath'] == null){
             return json_encode(array('error' => 'Upload path field is empty'));
         }
         
-		\Settings::set('uploadpath',$request->uploadpath);
+		\Settings::set('uploadpath',$data['uploadpath']);
 		
-		ActivityLog::log()->save('Setting','You have set upload path to '.$request->uploadpath.'.');
+		ActivityLog::log()->save('Setting','You have set upload path to '.$data['uploadpath'].'.');
         
         return json_encode([]);
 	}

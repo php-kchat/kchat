@@ -37,13 +37,19 @@ class MessageController extends Controller
 	}
     
     function UpdateConversation(Request $request){
-        
-        if($request->grpname == null){
+
+        $input = $request->validate([
+            'group_id' => 'required|integer|min:1',
+            'grpname' => 'required|string|max:255',
+            'photo' => $request->hasFile('photo') ? 'file' : 'nullable|string',
+        ]);
+
+        if($input['grpname'] == null){
             return json_encode(['error' => 'Group name is empty']);
         }
         
         // checking if user is participant of conversation also fetching conversation_id
-        $tmp = DB::table('participants')->where(['conversation_id' => $request->group_id,'user_id' => Auth()->user()->id])->get()->toArray();
+        $tmp = DB::table('participants')->where(['conversation_id' => $input['group_id'],'user_id' => Auth()->user()->id])->get()->toArray();
         
         if(count($tmp)){
                 
@@ -60,12 +66,12 @@ class MessageController extends Controller
             
             $data['updated_at'] = now();
             
-            if(!empty($request->grpname)){
-                $data['conversation_name'] = $request->grpname;
+            if(!empty($input['grpname'])){
+                $data['conversation_name'] = $input['grpname'];
             }
             
             DB::table('conversations')
-            ->where('id',$request->group_id)
+            ->where('id',$input['group_id'])
             ->limit(1)
             ->update($data);
             

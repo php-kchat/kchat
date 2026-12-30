@@ -36,7 +36,7 @@ class SetLocale
 
         $response = $next($request);
         $response->headers->set('Content-Language', $locale);
-        $response->withCookie(cookie('language', $locale, 60 * 24 * 365));
+        $response->headers->setCookie(cookie('language', $locale, 60 * 24 * 365));
 
         return $response;
     }

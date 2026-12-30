@@ -14,20 +14,19 @@ class AuthController extends Controller
 	
     function signon(Request $request)
     {
-        $request->validate([
-            'first_name'         =>   'required',
-            'last_name'         =>   'required',
-            'email'        =>   'required|email|unique:users',
-            'password'     =>   'required|min:6',
+        $data = $request->validate([
+            'first_name' => 'required|string|max:255',
+            'last_name' => 'required|string|max:255',
+            'email' => 'required|email|max:255|unique:users,email',
+            'phone' => 'sometimes|nullable|string|max:255',
+            'password' => 'required|string|min:6',
         ]);
-
-        $data = $request->all();
 
         $id = DB::table('users')->insertGetId([
             'first_name'  =>  $data['first_name'],
             'last_name'  =>  $data['last_name'],
             'email' =>  $data['email'],
-            'phone' =>  $data['phone'],
+            'phone' =>  $data['phone'] ?? null,
             'password' => Hash::make($data['password']),
             'created_at' => now(),
             'updated_at' => now(),
@@ -45,12 +44,10 @@ class AuthController extends Controller
 	
     function login(Request $request)
     {
-        $request->validate([
-            'email' =>  'required',
-            'password'  =>  'required'
+        $credentials = $request->validate([
+            'email' => 'required|email',
+            'password' => 'required|string',
         ]);
-        
-        $credentials = $request->only('email', 'password');
         
         if(Auth::attempt($credentials)){
 			ActivityLog::log()->save('Login','You have successfully logged in.');

@@ -14,13 +14,17 @@ class WidgetApiController extends Controller
      * Initialize widget — validate token and return config
      */
     function init(Request $request){
-        
-        if(empty($request->token)){
+
+        $input = $request->validate([
+            'token' => 'required|string|max:255',
+        ]);
+
+        if(empty($input['token'])){
             return response()->json(['error' => 'Token is required'], 400);
         }
         
         $widget = DB::table('chat_widgets')
-            ->where('token', $request->token)
+            ->where('token', $input['token'])
             ->where('is_active', 1)
             ->first();
         
@@ -45,13 +49,19 @@ class WidgetApiController extends Controller
      * Start a new chat session — find least-busy agent
      */
     function startChat(Request $request){
-        
-        if(empty($request->token) || empty($request->visitor_uid)){
+
+        $input = $request->validate([
+            'token' => 'required|string|max:255',
+            'visitor_uid' => 'required|string|max:255',
+            'visitor_name' => 'sometimes|nullable|string|max:255',
+        ]);
+
+        if(empty($input['token']) || empty($input['visitor_uid'])){
             return response()->json(['error' => 'Token and visitor_uid are required'], 400);
         }
         
         $widget = DB::table('chat_widgets')
-            ->where('token', $request->token)
+            ->where('token', $input['token'])
             ->where('is_active', 1)
             ->first();
         
@@ -59,9 +69,9 @@ class WidgetApiController extends Controller
             return response()->json(['error' => 'Invalid or inactive widget'], 404);
         }
 
-        $visitorName = $this->cleanVisitorName($request->visitor_name ?? 'Visitor');
-        $visitorUserId = $this->ensureVisitorUser($request->visitor_uid, $visitorName);
-        $conversationKey = 'widget:' . $widget->id . ':' . $request->visitor_uid;
+        $visitorName = $this->cleanVisitorName($input['visitor_name'] ?? 'Visitor');
+        $visitorUserId = $this->ensureVisitorUser($input['visitor_uid'], $visitorName);
+        $conversationKey = 'widget:' . $widget->id . ':' . $input['visitor_uid'];
         $existingConversation = DB::table('conversations')
             ->where(function ($query) use ($conversationKey) {
                 $query->where('visitor_key', $conversationKey)
@@ -148,14 +158,22 @@ class WidgetApiController extends Controller
      * Visitor sends a message
      */
     function sendMessage(Request $request){
-        
-        if(empty($request->session_id) || empty($request->visitor_uid) || empty($request->message)){
+
+        $input = $request->validate([
+            'session_id' => 'required|integer|min:1',
+            'visitor_uid' => 'required|string|max:255',
+            'visitor_name' => 'sometimes|nullable|string|max:255',
+            'message' => 'required|string',
+            'whiteboard' => 'sometimes|boolean',
+        ]);
+
+        if(empty($input['session_id']) || empty($input['visitor_uid']) || empty($input['message'])){
             return response()->json(['error' => 'session_id, visitor_uid, and message are required'], 400);
         }
 
-        $visitorUserId = $this->ensureVisitorUser($request->visitor_uid, $request->visitor_name ?? 'Visitor');
+        $visitorUserId = $this->ensureVisitorUser($input['visitor_uid'], $input['visitor_name'] ?? 'Visitor');
         $session = DB::table('participants')
-            ->where('conversation_id', $request->session_id)
+            ->where('conversation_id', $input['session_id'])
             ->where('user_id', $visitorUserId)
             ->first();
         
@@ -163,29 +181,37 @@ class WidgetApiController extends Controller
             return response()->json(['error' => 'Session not found or closed'], 404);
         }
 
-        $type = !empty($request->whiteboard) ? 1 : 0;
+        $type = !empty($input['whiteboard']) ? 1 : 0;
         $msgId = DB::table('messages')->insertGetId([
             'user_id' => $visitorUserId,
-            'conversation_id' => $request->session_id,
-            'message' => $request->message,
+            'conversation_id' => $input['session_id'],
+            'message' => $input['message'],
             'type' => $type,
             'created_at' => now(),
             'updated_at' => now(),
         ]);
 
-        DB::table('conversations')->where('id', $request->session_id)->update(['message_id' => $msgId]);
+        DB::table('conversations')->where('id', $input['session_id'])->update(['message_id' => $msgId]);
         
         return response()->json(['id' => $msgId]);
     }
 
     function sendFile(Request $request){
-        if(empty($request->session_id) || empty($request->visitor_uid) || !$request->hasFile('file')){
+
+        $input = $request->validate([
+            'session_id' => 'required|integer|min:1',
+            'visitor_uid' => 'required|string|max:255',
+            'visitor_name' => 'sometimes|nullable|string|max:255',
+            'file' => 'required|file',
+        ]);
+
+        if(empty($input['session_id']) || empty($input['visitor_uid']) || !$request->hasFile('file')){
             return response()->json(['error' => 'session_id, visitor_uid, and file are required'], 400);
         }
 
-        $visitorUserId = $this->ensureVisitorUser($request->visitor_uid, $request->visitor_name ?? 'Visitor');
+        $visitorUserId = $this->ensureVisitorUser($input['visitor_uid'], $input['visitor_name'] ?? 'Visitor');
         $session = DB::table('participants')
-            ->where('conversation_id', $request->session_id)
+            ->where('conversation_id', $input['session_id'])
             ->where('user_id', $visitorUserId)
             ->first();
 
@@ -201,7 +227,7 @@ class WidgetApiController extends Controller
             return response()->json(['error' => 'File upload path is not set'], 500);
         }
 
-        $file = $request->file('file');
+        $file = $input['file'];
         $item = [
             'Name' => preg_replace('/[<>"\x27&]/', '_', $file->getClientOriginalName()),
             'uuid' => (string) Str::uuid(),
@@ -213,7 +239,7 @@ class WidgetApiController extends Controller
             'Name' => $item['Name'],
             'uuid' => $item['uuid'],
             'MimeType' => $item['MimeType'],
-            'conversation_id' => $request->session_id,
+            'conversation_id' => $input['session_id'],
             'created_at' => now(),
             'updated_at' => now(),
         ]);
@@ -221,14 +247,14 @@ class WidgetApiController extends Controller
         $json = json_encode([$item]);
         $msgId = DB::table('messages')->insertGetId([
             'user_id' => $visitorUserId,
-            'conversation_id' => $request->session_id,
+            'conversation_id' => $input['session_id'],
             'message' => $json,
             'type' => 2,
             'created_at' => now(),
             'updated_at' => now(),
         ]);
 
-        DB::table('conversations')->where('id', $request->session_id)->update(['message_id' => $msgId]);
+        DB::table('conversations')->where('id', $input['session_id'])->update(['message_id' => $msgId]);
 
         return response()->json(['id' => $msgId]);
     }
@@ -237,14 +263,21 @@ class WidgetApiController extends Controller
      * Visitor polls for new messages
      */
     function poll(Request $request){
-        
-        if(empty($request->session_id) || empty($request->visitor_uid)){
+
+        $input = $request->validate([
+            'session_id' => 'required|integer|min:1',
+            'visitor_uid' => 'required|string|max:255',
+            'visitor_name' => 'sometimes|nullable|string|max:255',
+            'after_id' => 'sometimes|integer|min:0',
+        ]);
+
+        if(empty($input['session_id']) || empty($input['visitor_uid'])){
             return response()->json(['error' => 'session_id and visitor_uid are required'], 400);
         }
 
-        $visitorUserId = $this->ensureVisitorUser($request->visitor_uid, $request->visitor_name ?? 'Visitor');
+        $visitorUserId = $this->ensureVisitorUser($input['visitor_uid'], $input['visitor_name'] ?? 'Visitor');
         $session = DB::table('participants')
-            ->where('conversation_id', $request->session_id)
+            ->where('conversation_id', $input['session_id'])
             ->where('user_id', $visitorUserId)
             ->first();
         
@@ -253,11 +286,11 @@ class WidgetApiController extends Controller
         }
         
         $query = DB::table('messages')
-            ->where('conversation_id', $request->session_id)
+            ->where('conversation_id', $input['session_id'])
             ->orderBy('id', 'ASC');
         
-        if(!empty($request->after_id)){
-            $query->where('id', '>', $request->after_id);
+        if(!empty($input['after_id'])){
+            $query->where('id', '>', $input['after_id']);
         }
         
         $messages = $query->get()->toArray();

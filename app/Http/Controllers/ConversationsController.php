@@ -31,12 +31,15 @@ class ConversationsController extends Controller
     }
     
     function delete(Request $request){
-        
-        if(isset($request->id)){
-            $request->ids = [$request->id];
-        }
-        
-		if(count($request->ids) == 0){
+        $data = $request->validate([
+            'id' => 'sometimes|integer|min:1',
+            'ids' => 'sometimes|array',
+            'ids.*' => 'integer|min:1',
+        ]);
+
+        $ids = isset($data['id']) ? [$data['id']] : array_filter($data['ids'] ?? []);
+
+		if(count($ids) == 0){
             return json_encode(['error' => 'No conversation is selected']);
         }
         
@@ -44,7 +47,7 @@ class ConversationsController extends Controller
         $conversations = DB::table('participants')
         ->select('conversation_id')
         ->where('user_id',Auth()->user()->id)
-        ->whereIn('conversation_id',$request->ids)
+        ->whereIn('conversation_id',$ids)
         ->get()
         ->toArray();
         
