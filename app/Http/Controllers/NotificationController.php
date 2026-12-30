@@ -20,7 +20,7 @@ class NotificationController extends Controller
 			
 			$last = $last[0]->id;
 			
-			$status = $request->get('status');
+			$status = $request->attributes->get('status');
 			
 			if($status['notification']){
 				
